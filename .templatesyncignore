@@ -150,3 +150,11 @@ opencode.json
 .github/skills/
 .github/workflows/copilot-setup-steps.yml
 .devcontainer/copilot/
+
+# ── Added by script/prune-blueprint ──────────────────────────
+script/import-overlay
+script/tests/test_import_overlay.py
+script/blueprint-workspace
+ha-blueprint.code-workspace
+.claude/settings.project.json
+.markdownignore

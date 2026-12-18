@@ -88,6 +88,38 @@
       "reconfigure_successful": "The connection was updated."
     }
   },
+  "entity": {
+    "binary_sensor": {
+      "remote": {
+        "state_attributes": {
+          "remote_entity_id": {
+            "name": "Remote entity ID"
+          },
+          "remote_last_updated": {
+            "name": "Remote last updated"
+          },
+          "stale": {
+            "name": "Stale"
+          }
+        }
+      }
+    },
+    "sensor": {
+      "remote": {
+        "state_attributes": {
+          "remote_entity_id": {
+            "name": "Remote entity ID"
+          },
+          "remote_last_updated": {
+            "name": "Remote last updated"
+          },
+          "stale": {
+            "name": "Stale"
+          }
+        }
+      }
+    }
+  },
   "options": {
     "step": {
       "receive": {

@@ -1,8 +1,11 @@
+<!-- ha-marketplace:exclude-start -->
+
 # Hofmätteli Telemetry
 
 [![GitHub Release][releases-shield]][releases]
 [![License][license-shield]](LICENSE)
-[![hacs][hacsbadge]][hacs]
+
+<!-- ha-marketplace:exclude-end -->
 
 Share entities between Home Assistant installations through a [Hofmätteli Telemetry server][server], without
 writing any YAML.
@@ -35,18 +38,30 @@ gets a token that can only do its part. Both sides use this integration.
 - Change the selection any time under _Configure_. Deselected received entities are removed.
 - When the token is rejected, Home Assistant asks you for a new one.
 
+## Requirements
+
+- Home Assistant 2026.12 or newer.
+- A [Hofmätteli Telemetry server][server] and a token for it.
+
+<!-- ha-marketplace:exclude-start -->
+
 ## Installation
 
-### HACS (recommended)
+### Marketplace (recommended)
 
-1. In HACS, open the menu (⋮) → **Custom repositories**.
-2. Add `https://github.com/herpaderpaldent/ha-hofmaetteli-telemetry` with the category **Integration**.
-3. Search for **Hofmätteli Telemetry**, install it, and restart Home Assistant.
+In Home Assistant, open **Settings** > **Marketplace**, find this repository and select **Download**. Or open it
+there directly:
+
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=herpaderpaldent&repository=ha-hofmaetteli-telemetry&category=integration)
+
+An installation made through HACS earlier carries over to the Marketplace on its own.
 
 ### Manual
 
 Copy `custom_components/hofmaetteli_telemetry` into the `custom_components` folder of your Home Assistant
 configuration and restart.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Setup
 
@@ -136,6 +151,8 @@ sensors will show as stale.
 
 - **Diagnostics**: the integration's menu (⋮) → **Download diagnostics**. The URL and token are redacted.
 
+<!-- ha-marketplace:exclude-start -->
+
 ## Development
 
 This repository was created from [ha-integration-blueprint][blueprint]. See [CONTRIBUTING.md](CONTRIBUTING.md) and
@@ -144,12 +161,12 @@ This repository was created from [ha-integration-blueprint][blueprint]. See [CON
 The screenshots in `docs/images/` are taken by `script/screenshots`. Run it in the dev container, with a checkout of
 the telemetry server in `.local/telemetry-server`.
 
+<!-- ha-marketplace:exclude-end -->
+
 ---
 
 [server]: https://github.com/herpaderpaldent/hofmaetteli_telemetry
 [blueprint]: https://github.com/jpawlowski/ha-integration-blueprint
-[hacs]: https://hacs.xyz
-[hacsbadge]: https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge
 [license-shield]: https://img.shields.io/github/license/herpaderpaldent/ha-hofmaetteli-telemetry.svg?style=for-the-badge
 [releases-shield]: https://img.shields.io/github/release/herpaderpaldent/ha-hofmaetteli-telemetry.svg?style=for-the-badge
 [releases]: https://github.com/herpaderpaldent/ha-hofmaetteli-telemetry/releases

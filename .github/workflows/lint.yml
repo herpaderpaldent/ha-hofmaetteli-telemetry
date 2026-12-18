@@ -87,10 +87,10 @@ jobs:
 
       - name: Set up mise
         if: steps.tested.outputs.done != 'true'
-        uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           # renovate: datasource=github-releases depName=jdx/mise extractVersion=^v(?<version>.+)$
-          version: "2026.10.22"
+          version: "2026.12.6"
 
       # A step rather than a job of its own: the scan takes seconds, and every job is billed in whole minutes.
       - name: Scan for secrets
@@ -129,9 +129,9 @@ jobs:
         with:
           path: |
             .local/ha-venv
-          key: ha-venv-${{ runner.os }}-ha${{ steps.ha_version.outputs.HA_VERSION }}-${{ hashFiles('mise.toml', '.config/mise/conf.d/*.toml', '**/requirements*.txt') }}
+          key: ha-venv-v2-${{ runner.os }}-ha${{ steps.ha_version.outputs.HA_VERSION }}-${{ hashFiles('mise.toml', '.config/mise/conf.d/*.toml', '**/requirements*.txt') }}
           restore-keys: |
-            ha-venv-${{ runner.os }}-ha${{ steps.ha_version.outputs.HA_VERSION }}-
+            ha-venv-v2-${{ runner.os }}-ha${{ steps.ha_version.outputs.HA_VERSION }}-
 
       - name: Install requirements
         if: steps.tested.outputs.done != 'true' && steps.docs.outputs.only != 'true'
@@ -140,6 +140,9 @@ jobs:
       # Lint, types and tests share one job: each would otherwise install the same venv and Home Assistant again.
       - name: Lint check
         if: steps.tested.outputs.done != 'true' && steps.docs.outputs.only != 'true'
+        env:
+          # Lets zizmor run its online audits, such as pins that do not match their version comment.
+          GH_TOKEN: ${{ github.token }}
         run: script/lint-check
 
       - name: Type check

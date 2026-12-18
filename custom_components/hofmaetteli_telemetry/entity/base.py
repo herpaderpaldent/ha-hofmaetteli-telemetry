@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 ATTR_REMOTE_ENTITY_ID = "remote_entity_id"
 ATTR_REMOTE_LAST_UPDATED = "remote_last_updated"
 ATTR_STALE = "stale"
+OWN_ATTRIBUTES = frozenset({ATTR_REMOTE_ENTITY_ID, ATTR_REMOTE_LAST_UPDATED, ATTR_STALE})
 
 
 class HofmaetteliTelemetryEntity(CoordinatorEntity[HofmaetteliTelemetryDataUpdateCoordinator]):
@@ -34,6 +35,7 @@ class HofmaetteliTelemetryEntity(CoordinatorEntity[HofmaetteliTelemetryDataUpdat
 
     _attr_attribution = ATTRIBUTION
     _attr_has_entity_name = True
+    _attr_translation_key = "remote"
 
     def __init__(
         self,

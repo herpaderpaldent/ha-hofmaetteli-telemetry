@@ -149,7 +149,7 @@ see [`AI_AGENTS.md`](./AI_AGENTS.md).
 
 ## Design decisions
 
-See [DECISIONS.md](./DECISIONS.md).
+One record per decision in [`decisions/`](./decisions/README.md).
 
 ## Testing
 
@@ -158,9 +158,27 @@ See [DECISIONS.md](./DECISIONS.md).
 - `test_config_flow.py` covers the receive flow, reconfigure, reauth and options.
 - `test_share.py` covers the share flow and the publisher.
 - `test_entities.py` covers the mirrored entities.
+- `test_translations.py` checks that the attributes the integration adds have display names.
+- `test_readme_markers.py` checks that the Marketplace markers in `README.md` pair up.
 - `conftest.py` holds one receive and one share config entry and the mocked server responses.
 
 ## Dependencies
 
 No PyPI requirements: the client uses `aiohttp` and `yarl`, which Home Assistant ships. The minimum Home Assistant
 version is in `hacs.json`.
+
+## Open ideas
+
+### Push to the receiver
+
+**Status:** Not possible with the current server
+
+Received values lag by up to a minute because the server cannot notify receivers. A server-side WebSocket or
+server-sent events endpoint would allow push; until then, polling stays.
+
+### Restoring received values across restarts
+
+**Status:** Not implemented
+
+Received entities are unavailable until the first successful poll after a restart. Restoring the last value would
+help when the server is down while Home Assistant starts.

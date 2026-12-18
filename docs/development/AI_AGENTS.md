@@ -53,12 +53,16 @@ These agent lifecycle hooks are unrelated to `script/hooks/`, which customizes t
 ### Session start
 
 Claude Code runs [`session-start.sh`](../../.agents/hooks/session-start.sh) when a session begins, so a checkout works
-without the dev container. Nothing slow happens in front of the session: in a Claude Code cloud session, which starts
-on a fresh machine each time, it runs `script/setup/bootstrap` in the background, which installs mise from its GitHub
-release (checksum-verified); everywhere else it checks the tools [`mise.toml`](../../mise.toml) pins in the background
-and reports a checkout that still needs `script/setup/bootstrap`. Both scripts record their state, with the PID, in
-`.local/<script>.status`, so a run in progress is waited for and a dead one is not mistaken for it. Every later command
-of the session applies `mise env` — the pinned tools and the Home Assistant venv.
+without the dev container. Only one step runs in front of the session: in a Claude Code cloud session, which starts
+on a fresh machine each time, it installs the agent plugins (seconds, at most two minutes), because the session reads
+its skills once; then it runs `script/setup/bootstrap` in the background, which installs mise from its GitHub release
+(checksum-verified). Everywhere else a checkout without a venv — each new worktree an agent opens on your machine —
+runs `script/setup/bootstrap` in the background for that checkout alone, never the main checkout of a worktree: each
+worktree resolves its own `.venv` and keeps its own active Home Assistant environment. A checkout that is set up gets
+the tools [`mise.toml`](../../mise.toml) pins checked in the background and plugins whose pin moved updated. Both
+scripts record their state, with the PID, in `.local/<script>.status`, so a run in progress is waited for and a dead
+one is not mistaken for it. Every later command of the session applies `mise env` — the pinned tools and the Home
+Assistant venv.
 
 ### Previewing Home Assistant
 
@@ -82,8 +86,8 @@ that merely mention such a push pass. A person who needs any of that pushes with
 The `main` ruleset takes every change through a pull request, squash-merged by default — what it requires and how to
 relax it is in [REPOSITORY_SETUP.md](REPOSITORY_SETUP.md). That suits agent work: a branch's working commits never
 reach `main`, each change can be reverted as a whole, and release-please reads exactly one commit per change. Open a
-pull request as a draft while an agent still pushes to it; [`ha-issue-triage`](../../.agents/skills/ha-issue-triage/SKILL.md)
-(the `/issues` command) walks a backlog the same way, one branch and pull request per issue.
+pull request as a draft while an agent still pushes to it; `haci-issue-triage` (plugin `haci-triage`, off by default)
+walks a backlog the same way, one branch and pull request per issue.
 
 ## Resources
 
