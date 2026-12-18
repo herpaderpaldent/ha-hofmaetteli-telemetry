@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.hofmaetteli_telemetry.api import HofmaetteliTelemetryApiClientRateLimitError
 from custom_components.hofmaetteli_telemetry.config_flow_handler.validators import validate_entity_mapping
