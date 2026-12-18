@@ -1,10 +1,20 @@
 {
   "identity": {
     "domain": "hofmaetteli_telemetry",
-    "title": "Hofmätteli Telemetry",
+    "title": "Hofm\u00e4tteli Telemetry",
     "prefix": "HofmaetteliTelemetry",
     "owner": "herpaderpaldent",
     "repository": "ha-hofmaetteli-telemetry",
     "author": "Herpaderp Aldent"
-  }
+  },
+  "skipped": [
+    "haci-major-pin",
+    "readme-seals",
+    "sync-manual-steps-notice",
+    "template-sync-guard",
+    "template-sync-pr-outputs",
+    "template-sync-prune",
+    "upstream-rename"
+  ],
+  "reviewed": "09698f2febd4da28da9543b6c34b35e2f74fa530"
 }

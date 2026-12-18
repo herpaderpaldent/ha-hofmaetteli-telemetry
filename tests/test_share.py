@@ -6,8 +6,8 @@ from unittest.mock import patch
 
 from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.hofmaetteli_telemetry.const import CONF_ENTITIES, CONF_MODE, DOMAIN, MODE_SHARE
 from custom_components.hofmaetteli_telemetry.coordinator.publisher import HEARTBEAT_INTERVAL

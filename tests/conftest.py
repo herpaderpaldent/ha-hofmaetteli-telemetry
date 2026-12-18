@@ -6,8 +6,8 @@ import logging
 from typing import Any
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.hofmaetteli_telemetry.const import CONF_ENTITIES, CONF_MODE, DOMAIN, MODE_RECEIVE, MODE_SHARE
 from homeassistant.const import CONF_API_TOKEN, CONF_URL, CONF_VERIFY_SSL
@@ -49,11 +49,6 @@ API_RESPONSE: list[dict[str, Any]] = [
 ]
 SELECTED = ["sensor.outdoor_temperature", "sensor.weather_condition", "binary_sensor.front_door"]
 SHARED = ["sensor.living_room_temperature", "binary_sensor.window"]
-
-
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
-    """Load custom integrations in every test."""
 
 
 @pytest.fixture(autouse=True)
