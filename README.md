@@ -18,6 +18,7 @@ gets a token that can only do its part. Both sides use this integration.
 **Sharing**
 
 - Pick the entities to share with the normal entity picker.
+- Optionally publish an entity under another ID, so receivers keep working when you replace the device behind it.
 - Changes are pushed as they happen, one request at a time, so a busy sensor cannot flood the server.
 - Every 4 hours all selected entities are pushed again, so a sensor that never changes does not look stale.
 - `unknown` and `unavailable` are not sent, so a restart does not overwrite the last good value.
@@ -62,7 +63,10 @@ does.
 1. Choose **Share entities from this Home Assistant**.
 2. Enter the **server URL** (for example `https://telemetry.example.org`) and a token with the `write` or `readwrite`
    role.
-3. Pick the entities to share. They are sent once right away. If the token may not write, you are told here.
+3. Pick the entities to share.
+4. Optionally enter a remote ID for some of them (see [Remote entity IDs](#remote-entity-ids)). Leave the fields
+   empty to publish every entity under its own ID. On submit the entities are sent once. If the token may not write,
+   you are told here.
 
 <img src="docs/images/share-connect.png" alt="Share: server URL and write token" width="640">
 
@@ -88,9 +92,25 @@ The entities appear under one device named after the server, for example
 
 <img src="docs/images/result-entity-details.png" alt="Details of a received sensor: remote entity ID, remote last updated, and stale" width="640">
 
+### Remote entity IDs
+
+Receivers see a shared entity under the ID it is published under. By default that is the entity's own ID. If you
+replace the hardware or integration behind a sensor, its entity ID usually changes, and every receiver would lose it.
+To avoid that, publish the new entity under the old ID:
+
+1. Open the sharing entry and select **Configure**.
+2. Pick the new entity and remove the old one.
+3. On the next page, enter the old entity's ID in the field of the new entity, for example
+   `sensor.ws2900_outdoor_temperature` for `sensor.attika_gw1200a_aussen_temperatur`.
+
+The remote ID must be a valid entity ID with the same domain (`sensor.` stays `sensor.`), and no two shared entities
+can be published under the same ID. Clear a field to publish that entity under its own ID again. The change takes
+effect as soon as you submit, without a restart. Receivers need no changes.
+
 ### Later changes
 
-To change which entities are shared or received: open the entry and select **Configure**. To change the URL or token:
+To change which entities are shared or received, or the IDs shared entities are published under: open the entry and
+select **Configure**. To change the URL or token:
 open the menu (⋮) and select **Reconfigure**. One Home Assistant can share to and receive from the same server; those
 are two entries.
 

@@ -46,10 +46,14 @@
       },
       "share_entities": {
         "title": "Choose entities to share",
-        "description": "Pick the entities of this Home Assistant to send to the server. They are sent once now, then on every change and every 4 hours. You can change the selection later under Configure.",
+        "description": "Pick the entities of this Home Assistant to send to the server. They are sent once at the end of setup, then on every change and every 4 hours. You can change the selection later under Configure.",
         "data": {
           "entities": "Entities"
         }
+      },
+      "share_remote_ids": {
+        "title": "Remote entity IDs",
+        "description": "Each field is one entity you share, labelled with its ID here. Leave a field empty to publish the entity under that same ID. Enter another ID, such as `sensor.outdoor_temperature`, to publish it under that one instead. To replace an entity without the receivers noticing, enter the ID the old entity was published under. The ID must keep the entity's domain, and no two entities may use the same ID."
       },
       "reconfigure": {
         "description": "Update the connection to the telemetry server.",
@@ -79,7 +83,10 @@
       "cannot_connect": "Unable to connect to the server.",
       "invalid_auth": "The server does not know this token.",
       "forbidden": "The token is valid but does not have the role this needs: read to receive, write to share.",
-      "unknown": "An unknown error occurred."
+      "unknown": "An unknown error occurred.",
+      "invalid_remote_entity_id": "Not a valid entity ID. Use the form `domain.object_id` in lower case, for example `sensor.outdoor_temperature`.",
+      "remote_domain_mismatch": "The remote ID must have the same domain as the entity, for example `sensor.` for a sensor.",
+      "duplicate_remote_entity_id": "Another shared entity is already published under this ID."
     },
     "abort": {
       "already_configured": "This server is already set up for this.",
@@ -99,11 +106,20 @@
       },
       "share": {
         "title": "Choose entities to share",
-        "description": "Pick the entities of this Home Assistant to send to the server. They are sent once now, then on every change and every 4 hours. You can change the selection later under Configure.",
+        "description": "Pick the entities of this Home Assistant to send to the server. They are sent on every change and every 4 hours. On the next page you can choose the IDs they are published under.",
         "data": {
           "entities": "Entities"
         }
+      },
+      "share_remote_ids": {
+        "title": "Remote entity IDs",
+        "description": "Each field is one entity you share, labelled with its ID here. Leave a field empty to publish the entity under that same ID. Enter another ID, such as `sensor.outdoor_temperature`, to publish it under that one instead. To replace an entity without the receivers noticing, enter the ID the old entity was published under. The ID must keep the entity's domain, and no two entities may use the same ID."
       }
+    },
+    "error": {
+      "invalid_remote_entity_id": "Not a valid entity ID. Use the form `domain.object_id` in lower case, for example `sensor.outdoor_temperature`.",
+      "remote_domain_mismatch": "The remote ID must have the same domain as the entity, for example `sensor.` for a sensor.",
+      "duplicate_remote_entity_id": "Another shared entity is already published under this ID."
     }
   },
   "exceptions": {

@@ -16,7 +16,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.loader import async_get_loaded_integration
 
 from .api import HofmaetteliTelemetryApiClient
-from .const import CONF_ENTITIES, CONF_MODE, MODE_RECEIVE, MODE_SHARE
+from .const import CONF_ENTITIES, CONF_ENTITY_MAPPING, CONF_MODE, MODE_RECEIVE, MODE_SHARE
 from .coordinator import HofmaetteliTelemetryDataUpdateCoordinator, HofmaetteliTelemetryPublisher
 from .data import HofmaetteliTelemetryData
 
@@ -51,7 +51,13 @@ async def async_setup_entry(
     integration = async_get_loaded_integration(hass, entry.domain)
 
     if entry.data.get(CONF_MODE, MODE_RECEIVE) == MODE_SHARE:
-        publisher = HofmaetteliTelemetryPublisher(hass, entry, client, entry.options.get(CONF_ENTITIES, []))
+        publisher = HofmaetteliTelemetryPublisher(
+            hass,
+            entry,
+            client,
+            entry.options.get(CONF_ENTITIES, []),
+            entry.options.get(CONF_ENTITY_MAPPING, {}),
+        )
         entry.runtime_data = HofmaetteliTelemetryData(client=client, integration=integration, publisher=publisher)
         publisher.async_start()
         return True

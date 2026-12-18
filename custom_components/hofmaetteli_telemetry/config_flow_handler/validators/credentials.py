@@ -75,9 +75,10 @@ async def push_current_states(
     token: str,
     verify_ssl: bool,
     entity_ids: list[str],
+    entity_mapping: dict[str, str],
 ) -> None:
     """
-    Push the current state of the selected entities once.
+    Push the current state of the selected entities once, each under its remote entity ID.
 
     This is the only way to learn whether the token may write, and it puts data on the server
     right away instead of after the first change.
@@ -97,7 +98,11 @@ async def push_current_states(
     for entity_id in entity_ids:
         state = hass.states.get(entity_id)
         if state is not None and is_publishable(state):
-            await client.async_put_entity(state.entity_id, state.state, json_safe_attributes(state))
+            await client.async_put_entity(
+                entity_mapping.get(entity_id, entity_id),
+                state.state,
+                json_safe_attributes(state),
+            )
 
 
 __all__ = ["push_current_states", "validate_connection", "validate_share_token"]

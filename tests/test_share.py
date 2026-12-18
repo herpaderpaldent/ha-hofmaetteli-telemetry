@@ -9,7 +9,13 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.hofmaetteli_telemetry.const import CONF_ENTITIES, CONF_MODE, DOMAIN, MODE_SHARE
+from custom_components.hofmaetteli_telemetry.const import (
+    CONF_ENTITIES,
+    CONF_ENTITY_MAPPING,
+    CONF_MODE,
+    DOMAIN,
+    MODE_SHARE,
+)
 from custom_components.hofmaetteli_telemetry.coordinator.publisher import HEARTBEAT_INTERVAL
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
@@ -69,16 +75,23 @@ async def test_share_flow_pushes_selection_and_creates_entry(
     result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
     assert result["step_id"] == "share_entities"
 
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_ENTITIES: ["sensor.living_room_temperature", "binary_sensor.window"]},
+    )
+    assert result["step_id"] == "share_remote_ids"
+    assert put_count(mock_put) == 0
+
     with patch(SETUP_ENTRY, return_value=True):
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_ENTITIES: ["sensor.living_room_temperature", "binary_sensor.window"]},
-        )
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Sharing to telemetry.example.org"
     assert result["data"][CONF_MODE] == MODE_SHARE
-    assert result["options"] == {CONF_ENTITIES: ["sensor.living_room_temperature", "binary_sensor.window"]}
+    assert result["options"] == {
+        CONF_ENTITIES: ["sensor.living_room_temperature", "binary_sensor.window"],
+        CONF_ENTITY_MAPPING: {},
+    }
     pushed = puts(mock_put)
     assert pushed["/entities/sensor.living_room_temperature"]["state"] == "21.5"
     assert pushed["/entities/binary_sensor.window"]["state"] == "off"
@@ -101,8 +114,10 @@ async def test_share_flow_rejects_read_only_token(
         result["flow_id"],
         {CONF_ENTITIES: ["sensor.living_room_temperature"]},
     )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
 
     assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "share_remote_ids"
     assert result["errors"] == {"base": "forbidden"}
 
 
@@ -262,10 +277,12 @@ async def test_options_change_what_is_shared(
     """After deselecting an entity in the options, its changes are no longer pushed."""
     result = await hass.config_entries.options.async_init(init_share.entry_id)
     assert result["step_id"] == "share"
-    await hass.config_entries.options.async_configure(
+    result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {CONF_ENTITIES: ["binary_sensor.window"]},
     )
+    assert result["step_id"] == "share_remote_ids"
+    await hass.config_entries.options.async_configure(result["flow_id"], {})
     await hass.async_block_till_done()
     before = put_count(mock_put)
 
