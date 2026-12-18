@@ -17,6 +17,7 @@ from custom_components.hofmaetteli_telemetry.api import (
 )
 from custom_components.hofmaetteli_telemetry.const import (
     CONF_ENTITIES,
+    CONF_ENTITY_MAPPING,
     CONF_MODE,
     DOMAIN,
     LOGGER,
@@ -27,8 +28,14 @@ from homeassistant import config_entries
 from homeassistant.const import CONF_API_TOKEN, CONF_URL, CONF_VERIFY_SSL
 
 from .options_flow import HofmaetteliTelemetryOptionsFlow
-from .schemas import get_connection_schema, get_entities_schema, get_local_entities_schema, get_token_schema
-from .validators import push_current_states, validate_connection, validate_share_token
+from .schemas import (
+    get_connection_schema,
+    get_entities_schema,
+    get_entity_mapping_schema,
+    get_local_entities_schema,
+    get_token_schema,
+)
+from .validators import push_current_states, validate_connection, validate_entity_mapping, validate_share_token
 
 URL_PLACEHOLDERS = {"example_url": "https://telemetry.example.org"}
 
@@ -83,9 +90,10 @@ class HofmaetteliTelemetryConfigFlowHandler(config_entries.ConfigFlow, domain=DO
     VERSION = 1
 
     def __init__(self) -> None:
-        """Keep the connection details and remote entities between the steps."""
+        """Keep the connection details, the remote entities and the shared selection between the steps."""
         self._connection: dict[str, Any] = {}
         self._remote_entities: dict[str, RemoteEntity] = {}
+        self._shared_entities: list[str] = []
 
     @staticmethod
     def async_get_options_flow(
@@ -202,7 +210,27 @@ class HofmaetteliTelemetryConfigFlowHandler(config_entries.ConfigFlow, domain=DO
         user_input: dict[str, Any] | None = None,
     ) -> config_entries.ConfigFlowResult:
         """
-        Let the user pick local entities, then push them once to prove the token may write.
+        Let the user pick the local entities to share.
+
+        Returns:
+            The form, or the remote ID step.
+
+        """
+        if user_input is not None:
+            self._shared_entities = user_input[CONF_ENTITIES]
+            return await self.async_step_share_remote_ids()
+
+        return self.async_show_form(
+            step_id="share_entities",
+            data_schema=get_local_entities_schema(self._shared_entities),
+        )
+
+    async def async_step_share_remote_ids(
+        self,
+        user_input: dict[str, Any] | None = None,
+    ) -> config_entries.ConfigFlowResult:
+        """
+        Optionally publish entities under other IDs, then push them once to prove the token may write.
 
         Returns:
             The form, or the created config entry.
@@ -211,26 +239,32 @@ class HofmaetteliTelemetryConfigFlowHandler(config_entries.ConfigFlow, domain=DO
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            connection = self._connection
-            errors = await _async_form_errors(
-                lambda: push_current_states(
-                    self.hass,
-                    url=connection[CONF_URL],
-                    token=connection[CONF_API_TOKEN],
-                    verify_ssl=connection.get(CONF_VERIFY_SSL, True),
-                    entity_ids=user_input[CONF_ENTITIES],
-                ),
-            )
+            entity_mapping, errors = validate_entity_mapping(self._shared_entities, user_input)
+            if not errors:
+                connection = self._connection
+                errors = await _async_form_errors(
+                    lambda: push_current_states(
+                        self.hass,
+                        url=connection[CONF_URL],
+                        token=connection[CONF_API_TOKEN],
+                        verify_ssl=connection.get(CONF_VERIFY_SSL, True),
+                        entity_ids=self._shared_entities,
+                        entity_mapping=entity_mapping,
+                    ),
+                )
             if not errors:
                 return self.async_create_entry(
                     title=f"Sharing to {self._host()}",
-                    data=connection,
-                    options={CONF_ENTITIES: user_input[CONF_ENTITIES]},
+                    data=self._connection,
+                    options={CONF_ENTITIES: self._shared_entities, CONF_ENTITY_MAPPING: entity_mapping},
                 )
 
         return self.async_show_form(
-            step_id="share_entities",
-            data_schema=get_local_entities_schema(user_input[CONF_ENTITIES] if user_input else ()),
+            step_id="share_remote_ids",
+            data_schema=self.add_suggested_values_to_schema(
+                get_entity_mapping_schema(self._shared_entities),
+                user_input or {},
+            ),
             errors=errors,
         )
 

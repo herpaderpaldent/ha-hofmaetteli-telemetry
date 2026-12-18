@@ -20,6 +20,7 @@ _URL_SELECTOR = selector.TextSelector(
 _TOKEN_SELECTOR = selector.TextSelector(
     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD),
 )
+_TEXT_SELECTOR = selector.TextSelector()
 
 
 def get_connection_schema(defaults: Mapping[str, Any] | None = None) -> probatio.Schema:
@@ -99,6 +100,33 @@ def get_entities_schema(
     )
 
 
+def get_entity_mapping_schema(
+    entity_ids: Iterable[str],
+    entity_mapping: Mapping[str, Any] | None = None,
+) -> probatio.Schema:
+    """
+    Build the form of remote entity IDs, one optional field per selected local entity, labelled with its ID.
+
+    Args:
+        entity_ids: The selected local entity IDs.
+        entity_mapping: The remote IDs to pre-fill; a field left blank keeps the local entity ID.
+
+    Returns:
+        The probatio schema for the remote ID form.
+
+    """
+    entity_mapping = entity_mapping or {}
+    return probatio.Schema(
+        {
+            probatio.Optional(
+                entity_id,
+                description={"suggested_value": entity_mapping.get(entity_id)},
+            ): _TEXT_SELECTOR
+            for entity_id in entity_ids
+        },
+    )
+
+
 def get_local_entities_schema(selected: Iterable[str] = ()) -> probatio.Schema:
     """
     Build the picker for the local entities to share.
@@ -122,6 +150,7 @@ def get_local_entities_schema(selected: Iterable[str] = ()) -> probatio.Schema:
 __all__ = [
     "get_connection_schema",
     "get_entities_schema",
+    "get_entity_mapping_schema",
     "get_local_entities_schema",
     "get_token_schema",
 ]

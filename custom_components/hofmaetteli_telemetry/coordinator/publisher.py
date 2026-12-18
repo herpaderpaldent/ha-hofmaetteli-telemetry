@@ -66,12 +66,24 @@ class HofmaetteliTelemetryPublisher:
         entry: ConfigEntry,
         client: HofmaetteliTelemetryApiClient,
         entity_ids: list[str],
+        entity_mapping: dict[str, str] | None = None,
     ) -> None:
-        """Prepare the publisher; nothing is listened to or sent before async_start."""
+        """
+        Prepare the publisher; nothing is listened to or sent before async_start.
+
+        Args:
+            hass: The Home Assistant instance.
+            entry: The share config entry.
+            client: The API client to push with.
+            entity_ids: The local entities to follow.
+            entity_mapping: Local entity ID to remote entity ID; an entity without one is published under its own ID.
+
+        """
         self._hass = hass
         self._entry = entry
         self._client = client
         self._entity_ids = entity_ids
+        self._entity_mapping = entity_mapping or {}
         self._pending: dict[str, State] = {}
         self._drain_task: asyncio.Task[None] | None = None
         self._stopped = False
@@ -136,7 +148,11 @@ class HofmaetteliTelemetryPublisher:
     async def _async_send(self, state: State) -> None:
         """Push one state, and handle the failure modes; a rejected token stops pushing until reauth reloads."""
         try:
-            await self._client.async_put_entity(state.entity_id, state.state, json_safe_attributes(state))
+            await self._client.async_put_entity(
+                self._entity_mapping.get(state.entity_id, state.entity_id),
+                state.state,
+                json_safe_attributes(state),
+            )
         except HofmaetteliTelemetryApiClientAuthenticationError:
             LOGGER.error("The telemetry server rejected the token; stopping until it is replaced")
             self.last_error = "authentication_failed"
