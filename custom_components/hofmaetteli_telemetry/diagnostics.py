@@ -9,6 +9,9 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.const import CONF_API_TOKEN, CONF_URL
 from homeassistant.helpers.redact import async_redact_data
 
+from .const import CONF_ENTITY_MAPPING
+from .utils.share_selection import subentry_entities
+
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
@@ -29,7 +32,8 @@ async def async_get_config_entry_diagnostics(
     Return diagnostics for a config entry.
 
     Returns:
-        The redacted entry configuration and the current coordinator state.
+        The redacted entry configuration, a share entry's subentries, and the current coordinator or publisher
+        state.
 
     """
     coordinator = entry.runtime_data.coordinator
@@ -42,6 +46,15 @@ async def async_get_config_entry_diagnostics(
             "state": str(entry.state),
             "data": async_redact_data(entry.data, TO_REDACT),
             "options": async_redact_data(entry.options, TO_REDACT),
+            "subentries": [
+                {
+                    "type": subentry.subentry_type,
+                    "title": subentry.title,
+                    "entities": len(subentry_entities(subentry)),
+                    "remote_ids": len(subentry.data.get(CONF_ENTITY_MAPPING, {})),
+                }
+                for subentry in entry.subentries.values()
+            ],
         },
     }
     if coordinator is not None:

@@ -127,30 +127,9 @@ def get_entity_mapping_schema(
     )
 
 
-def get_local_entities_schema(selected: Iterable[str] = ()) -> probatio.Schema:
-    """
-    Build the picker for the local entities to share.
-
-    Args:
-        selected: The entity IDs selected so far.
-
-    Returns:
-        The probatio schema for the share selection form.
-
-    """
-    return probatio.Schema(
-        {
-            probatio.Required(CONF_ENTITIES, default=list(selected)): selector.EntitySelector(
-                selector.EntitySelectorConfig(multiple=True),
-            ),
-        },
-    )
-
-
 __all__ = [
     "get_connection_schema",
     "get_entities_schema",
     "get_entity_mapping_schema",
-    "get_local_entities_schema",
     "get_token_schema",
 ]

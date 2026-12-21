@@ -20,7 +20,8 @@ gets a token that can only do its part. Both sides use this integration.
 
 **Sharing**
 
-- Pick the entities to share with the normal entity picker.
+- Pick whole devices, then tick which of their entities to share. Entities without a device are picked one by one.
+- Each shared device is a row under the entry, for example `Drucker Büro (5/8)`: 5 of its 8 entities are shared.
 - Optionally publish an entity under another ID, so receivers keep working when you replace the device behind it.
 - Changes are pushed as they happen, one request at a time, so a busy sensor cannot flood the server.
 - Every 4 hours all selected entities are pushed again, so a sensor that never changes does not look stale.
@@ -36,7 +37,8 @@ gets a token that can only do its part. Both sides use this integration.
 
 **Both**
 
-- Change the selection any time under _Configure_. Deselected received entities are removed.
+- Change the selection any time: received entities under _Configure_, where deselected ones are removed; shared
+  devices and entities with the rows under the sharing entry.
 - When the token is rejected, Home Assistant asks you for a new one.
 
 ## Requirements
@@ -78,14 +80,30 @@ does.
 1. Choose **Share entities from this Home Assistant**.
 2. Enter the **server URL** (for example `https://telemetry.example.org`) and a token with the `write` or `readwrite`
    role.
-3. Pick the entities to share.
-4. Optionally enter a remote ID for some of them (see [Remote entity IDs](#remote-entity-ids)). Leave the fields
+3. Pick the **devices** to share, such as a printer or a weather station. Entities that have no device, such as a
+   template sensor, go in the second field. An entity you pick there that does belong to a device is shared as part
+   of that device.
+4. Tick the entities of the chosen devices to share. Diagnostic and configuration entities, such as a Wi-Fi signal or
+   a battery level, start unticked. This page is skipped when you chose no device.
+5. Optionally enter a remote ID for some of them (see [Remote entity IDs](#remote-entity-ids)). Leave the fields
    empty to publish every entity under its own ID. On submit the entities are sent once. If the token may not write,
    you are told here.
 
 <img src="docs/images/share-connect.png" alt="Share: server URL and write token" width="640">
 
-<img src="docs/images/share-entities.png" alt="Share: picking the entities to send" width="640">
+<img src="docs/images/share-devices.png" alt="Share: picking a printer and a weather station, plus a template sensor without a device" width="640">
+
+<img src="docs/images/share-entities.png" alt="Share: ticking the entities of the chosen devices, with the toner levels left out" width="640">
+
+<img src="docs/images/share-remote-ids.png" alt="Share: publishing the weather station's temperature as sensor.outdoor_temperature" width="640">
+
+The sharing entry then lists one row per shared device, titled with how many of its enabled entities are shared,
+and one row per shared entity without a device:
+
+<img src="docs/images/share-subentries.png" alt="The sharing entry with rows Office printer (4/8), Water tank level and Weather station (4/5)" width="640">
+
+A device's entities are shared only as you ticked them: an entity the device gets later is not shared until you
+tick it. Entities of Hofmätteli Telemetry itself cannot be shared, because the server would get back what it sent.
 
 On the server, create the token with `python manage_tokens.py add --role write --label "My Home Assistant"`.
 
@@ -113,25 +131,34 @@ Receivers see a shared entity under the ID it is published under. By default tha
 replace the hardware or integration behind a sensor, its entity ID usually changes, and every receiver would lose it.
 To avoid that, publish the new entity under the old ID:
 
-1. Open the sharing entry and select **Configure**.
-2. Pick the new entity and remove the old one.
-3. On the next page, enter the old entity's ID in the field of the new entity, for example
+1. Open the sharing entry. Delete the row of the old device or entity, or untick the old entity with the cog (⚙) on
+   its device's row.
+2. Add the new one with **Share device** or **Share entity**, or tick it with the cog on its device's row.
+3. On the remote ID page, enter the old entity's ID in the field of the new entity, for example
    `sensor.ws2900_outdoor_temperature` for `sensor.attika_gw1200a_aussen_temperatur`.
 
-The remote ID must be a valid entity ID with the same domain (`sensor.` stays `sensor.`), and no two shared entities
-can be published under the same ID. Clear a field to publish that entity under its own ID again. The change takes
-effect as soon as you submit, without a restart. Receivers need no changes.
+To change a remote ID later, select the cog on the row of the device or entity. The remote ID must be a valid entity
+ID with the same domain (`sensor.` stays `sensor.`), and no two entities shared by the entry can be published under
+the same ID. Clear a field to publish that entity under its own ID again. The change takes effect as soon as you
+submit, without a restart. Receivers need no changes.
+
+If you only change an entity's ID in Home Assistant, the sharing entry follows it, also while the entry is disabled,
+and keeps publishing it under the ID it had before. This needs at least one Hofmätteli Telemetry entry to be enabled
+at the time; a change made while every entry is disabled is not followed, and the entity is no longer shared until
+you add it again.
 
 ### Later changes
 
-To change which entities are shared or received, or the IDs shared entities are published under: open the entry and
-select **Configure**. To change the URL or token:
-open the menu (⋮) and select **Reconfigure**. One Home Assistant can share to and receive from the same server; those
-are two entries.
+To change which entities are received: open the receiving entry and select **Configure**. To share another device or
+entity: open the sharing entry and select **Share device** or **Share entity**. To change which entities of a device are
+shared, or their remote IDs: select the cog (⚙) on its row. To stop sharing a device or entity: delete its row. To
+change the URL or token: open the menu (⋮) and select **Reconfigure**.
 
-<img src="docs/images/result-entries.png" alt="One Home Assistant with a sharing entry and a receiving entry for the same server" width="640">
+<img src="docs/images/share-reconfigure.png" alt="The cog on the Office printer row: the entity list with Cyan toner being unticked" width="640">
 
-<img src="docs/images/configure.png" alt="Configure: changing the shared entities" width="640">
+One Home Assistant can share to and receive from the same server; those are two entries.
+
+<img src="docs/images/result-entries.png" alt="One Home Assistant with a receiving entry and a sharing entry with its device rows, for the same server" width="640">
 
 ## How states are mapped
 

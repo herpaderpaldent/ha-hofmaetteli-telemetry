@@ -1,5 +1,6 @@
 """Tests for publishing shared entities under a configured remote entity ID."""
 
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -13,9 +14,15 @@ from custom_components.hofmaetteli_telemetry.api import HofmaetteliTelemetryApiC
 from custom_components.hofmaetteli_telemetry.config_flow_handler.validators import validate_entity_mapping
 from custom_components.hofmaetteli_telemetry.const import CONF_ENTITIES, CONF_ENTITY_MAPPING, DOMAIN, MODE_SHARE
 from custom_components.hofmaetteli_telemetry.coordinator.publisher import HEARTBEAT_INTERVAL
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_USER, ConfigEntry, ConfigSubentry, ConfigSubentryData
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
+
+# Entity IDs of the local_devices fixture, and the subentry types and keys a share entry persists.
+CONF_ENTITY_ID = "entity_id"
+SUBENTRY_ENTITY = "entity"
+
 
 SETUP_ENTRY = "custom_components.hofmaetteli_telemetry.async_setup_entry"
 PUT_ENTITY = "custom_components.hofmaetteli_telemetry.api.HofmaetteliTelemetryApiClient.async_put_entity"
@@ -52,20 +59,34 @@ def mock_put_remote(mock_put: AiohttpClientMocker, entities_url: str) -> Aiohttp
 
 
 @pytest.fixture
-def mapped_entry(share_entry: MockConfigEntry) -> MockConfigEntry:
+def mapped_entry(
+    entity_subentry: Callable[..., ConfigSubentryData], make_share_entry: Callable[..., MockConfigEntry]
+) -> MockConfigEntry:
     """
-    Return the share entry with its temperature sensor published under REMOTE.
+    Return a share entry with its temperature sensor published under REMOTE, beside two unmapped entities.
 
     Returns:
         The config entry, not yet added to Home Assistant.
 
     """
-    return MockConfigEntry(
-        domain=DOMAIN,
-        title=share_entry.title,
-        data=share_entry.data,
-        options={CONF_ENTITIES: SHARED, CONF_ENTITY_MAPPING: {LOCAL: REMOTE}},
+    return make_share_entry(
+        [
+            entity_subentry(LOCAL, "registry-living-room", "Living room", {LOCAL: REMOTE}),
+            entity_subentry("binary_sensor.window", "registry-window", "Window"),
+            entity_subentry("sensor.other", "registry-other", "Other"),
+        ],
     )
+
+
+def entity_subentry_of(entry: MockConfigEntry, entity_id: str) -> Any:
+    """
+    Find the entity subentry that shares an entity.
+
+    Returns:
+        The subentry.
+
+    """
+    return next(subentry for subentry in entry.subentries.values() if subentry.data.get(CONF_ENTITY_ID) == entity_id)
 
 
 @pytest.fixture
@@ -86,6 +107,21 @@ async def init_mapped(
     await hass.config_entries.async_setup(mapped_entry.entry_id)
     await hass.async_block_till_done()
     return mapped_entry
+
+
+def entry_mappings(entry: MockConfigEntry) -> dict[str, dict[str, str]]:
+    """
+    Read the remote IDs of a share entry whose subentries are all entity subentries.
+
+    Returns:
+        Each subentry's stored mapping, keyed by the entity it shares.
+
+    """
+    return {
+        subentry.data[CONF_ENTITY_ID]: dict(subentry.data[CONF_ENTITY_MAPPING])
+        for subentry in entry.subentries.values()
+        if subentry.subentry_type == SUBENTRY_ENTITY
+    }
 
 
 # Validation ------------------------------------------------------------------------------------
@@ -138,6 +174,24 @@ def test_validate_entity_mapping(
     assert result == (mapping, errors)
 
 
+@pytest.mark.parametrize(
+    ("user_input", "taken", "errors"),
+    [
+        pytest.param({}, [LOCAL], {LOCAL: "duplicate_remote_entity_id"}, id="own-id-taken-elsewhere"),
+        pytest.param({LOCAL: REMOTE}, [REMOTE], {LOCAL: "duplicate_remote_entity_id"}, id="mapped-onto-taken"),
+        pytest.param({LOCAL: REMOTE}, [LOCAL], {}, id="mapped-away-from-taken"),
+        pytest.param({}, ["sensor.unrelated"], {}, id="unrelated-taken"),
+    ],
+)
+def test_validate_entity_mapping_against_other_subentries(
+    user_input: dict[str, Any],
+    taken: list[str],
+    errors: dict[str, str],
+) -> None:
+    """A remote ID another subentry already publishes under is refused, whether mapped or the entity's own."""
+    assert validate_entity_mapping([LOCAL], user_input, taken=taken)[1] == errors
+
+
 def test_mapping_ignores_fields_of_unselected_entities() -> None:
     """A value for an entity that is no longer selected is dropped, not stored."""
     mapping, errors = validate_entity_mapping(["binary_sensor.window"], {LOCAL: REMOTE})
@@ -158,13 +212,17 @@ async def test_setup_flow_stores_mapping_and_pushes_under_remote_id(
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": MODE_SHARE})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_ENTITIES: SHARED})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {"device_ids": [], CONF_ENTITIES: SHARED},
+    )
 
     with patch(SETUP_ENTRY, return_value=True):
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {LOCAL: REMOTE})
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["options"] == {CONF_ENTITIES: SHARED, CONF_ENTITY_MAPPING: {LOCAL: REMOTE}}
+    entry = result["result"]
+    assert entry_mappings(entry) == {LOCAL: {LOCAL: REMOTE}, "binary_sensor.window": {}}
     assert sorted(put_paths(mock_put_remote)) == ["/entities/binary_sensor.window", f"/entities/{REMOTE}"]
 
 
@@ -178,7 +236,10 @@ async def test_setup_flow_rejects_invalid_remote_id_without_pushing(
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": MODE_SHARE})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_ENTITIES: SHARED})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {"device_ids": [], CONF_ENTITIES: SHARED},
+    )
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {LOCAL: "binary_sensor.window"})
 
     assert result["type"] is FlowResultType.FORM
@@ -251,58 +312,54 @@ async def test_mapping_survives_reload(
     assert put_paths(mock_put_remote) == [f"/entities/{REMOTE}"]
 
 
-# Options flow ----------------------------------------------------------------------------------
+# Subentry reconfigure -------------------------------------------------------------------------
 
 
-async def test_options_prefill_mapping_and_keep_it(
+async def test_reconfigure_prefills_mapping_and_keeps_it(
     init_mapped: MockConfigEntry,
     hass: HomeAssistant,
 ) -> None:
-    """Changing the selection keeps the remote IDs of the entities still selected."""
-    result = await hass.config_entries.options.async_init(init_mapped.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_ENTITIES: SHARED})
+    """The remote ID step shows the stored remote ID, and submitting it unchanged keeps it."""
+    subentry = entity_subentry_of(init_mapped, LOCAL)
+    result = await init_mapped.start_subentry_reconfigure_flow(hass, subentry.subentry_id)
 
-    assert result["step_id"] == "share_remote_ids"
-    suggested = {str(key): key.description["suggested_value"] for key in result["data_schema"].schema}
-    assert suggested == {LOCAL: REMOTE, "binary_sensor.window": None}
+    assert result["step_id"] == "remote_ids"
+    suggested = {str(key): (key.description or {}).get("suggested_value") for key in result["data_schema"].schema}
+    assert suggested == {LOCAL: REMOTE}
 
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {LOCAL: REMOTE})
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert init_mapped.options[CONF_ENTITY_MAPPING] == {LOCAL: REMOTE}
-
-
-async def test_options_drop_mapping_of_deselected_entity(
-    init_mapped: MockConfigEntry,
-    hass: HomeAssistant,
-) -> None:
-    """A deselected entity leaves no mapping behind."""
-    result = await hass.config_entries.options.async_init(init_mapped.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {CONF_ENTITIES: ["binary_sensor.window"]},
-    )
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
-    await hass.async_block_till_done()
-
-    assert init_mapped.options == {CONF_ENTITIES: ["binary_sensor.window"], CONF_ENTITY_MAPPING: {}}
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {LOCAL: REMOTE})
+    assert result["type"] is FlowResultType.ABORT
+    assert entry_mappings(init_mapped)[LOCAL] == {LOCAL: REMOTE}
 
 
-async def test_options_replace_source_entity_keeping_remote_id(
+async def test_replace_source_entity_keeping_remote_id(
     init_mapped: MockConfigEntry,
     hass: HomeAssistant,
     mock_put_remote: AiohttpClientMocker,
+    subentry_for: Callable[[ConfigEntry, str], ConfigSubentry],
 ) -> None:
     """A new local sensor takes over the old one's remote ID, without a restart, and the old one goes quiet."""
-    hass.states.async_set(REPLACEMENT, "18.0", {"unit_of_measurement": "°C"})
-    result = await hass.config_entries.options.async_init(init_mapped.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {CONF_ENTITIES: [REPLACEMENT, "binary_sensor.window"]},
+    replacement = er.async_get(hass).async_get_or_create(
+        "sensor",
+        "template",
+        "gw1200_outdoor_temperature",
+        suggested_object_id="gw1200_outdoor_temperature",
     )
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {REPLACEMENT: REMOTE})
+    assert replacement.entity_id == REPLACEMENT
+    hass.states.async_set(REPLACEMENT, "18.0", {"unit_of_measurement": "°C"})
+    hass.config_entries.async_remove_subentry(init_mapped, entity_subentry_of(init_mapped, LOCAL).subentry_id)
     await hass.async_block_till_done()
 
-    assert init_mapped.options[CONF_ENTITY_MAPPING] == {REPLACEMENT: REMOTE}
+    result = await hass.config_entries.subentries.async_init(
+        (init_mapped.entry_id, SUBENTRY_ENTITY),
+        context={"source": SOURCE_USER},
+    )
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {CONF_ENTITY_ID: REPLACEMENT})
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {REPLACEMENT: REMOTE})
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert subentry_for(init_mapped, replacement.id).data[CONF_ENTITY_MAPPING] == {REPLACEMENT: REMOTE}
     mock_put_remote.mock_calls.clear()
 
     hass.states.async_set(LOCAL, "30.0")
@@ -312,18 +369,15 @@ async def test_options_replace_source_entity_keeping_remote_id(
     assert put_paths(mock_put_remote) == [f"/entities/{REMOTE}"]
 
 
-async def test_options_reject_collision_with_unmapped_entity(
+async def test_reconfigure_rejects_collision_with_unmapped_entity(
     init_mapped: MockConfigEntry,
     hass: HomeAssistant,
 ) -> None:
-    """Publishing one entity under another shared entity's own ID is refused, and the options stay as they were."""
-    result = await hass.config_entries.options.async_init(init_mapped.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {CONF_ENTITIES: [LOCAL, "sensor.other"]},
-    )
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {LOCAL: "sensor.other"})
+    """Publishing one entity under another shared entity's own ID is refused, and the mapping stays as it was."""
+    subentry = entity_subentry_of(init_mapped, LOCAL)
+    result = await init_mapped.start_subentry_reconfigure_flow(hass, subentry.subentry_id)
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {LOCAL: "sensor.other"})
 
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {LOCAL: "duplicate_remote_entity_id", "sensor.other": "duplicate_remote_entity_id"}
-    assert init_mapped.options[CONF_ENTITY_MAPPING] == {LOCAL: REMOTE}
+    assert result["errors"] == {LOCAL: "duplicate_remote_entity_id"}
+    assert entry_mappings(init_mapped)[LOCAL] == {LOCAL: REMOTE}
