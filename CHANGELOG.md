@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0](https://github.com/herpaderpaldent/ha-hofmaetteli-telemetry/compare/v0.2.0...v0.3.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* **config-flow:** share devices with per-entity selection as subentries ([#16](https://github.com/herpaderpaldent/ha-hofmaetteli-telemetry/issues/16))
+
+### 🎉 What's new
+
+* **config-flow:** share devices with per-entity selection as subentries ([#16](https://github.com/herpaderpaldent/ha-hofmaetteli-telemetry/issues/16)) ([6e425fd](https://github.com/herpaderpaldent/ha-hofmaetteli-telemetry/commit/6e425fdcf84cf6c7850a019848b05808bd6ef21e))
+
 ## [0.2.0](https://github.com/herpaderpaldent/ha-hofmaetteli-telemetry/compare/v0.1.1...v0.2.0) (2026-12-18)
 
 
