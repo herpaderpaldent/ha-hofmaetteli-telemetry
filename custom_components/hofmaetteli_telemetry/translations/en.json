@@ -44,16 +44,31 @@
           "verify_ssl": "Turn this off only for a server with a self-signed certificate."
         }
       },
+      "share_devices": {
+        "title": "Choose what to share",
+        "description": "Pick whole devices, such as a printer or a weather station, and on the next page tick which of their entities to share. Entities without a device, such as a template sensor, are picked one by one below. Later you add, change or remove them on the entry under its devices and entities.",
+        "data": {
+          "device_ids": "Devices",
+          "entities": "Individual entities"
+        },
+        "data_description": {
+          "device_ids": "New entities a device gets later are not shared until you tick them.",
+          "entities": "An entity that belongs to a device is shared as part of that device."
+        }
+      },
       "share_entities": {
         "title": "Choose entities to share",
-        "description": "Pick the entities of this Home Assistant to send to the server. They are sent once at the end of setup, then on every change and every 4 hours. You can change the selection later under Configure.",
+        "description": "Tick the entities of the chosen devices to send to the server. Diagnostic and configuration entities start unticked. They are sent once at the end of setup, then on every change and every 4 hours.",
         "data": {
           "entities": "Entities"
+        },
+        "data_description": {
+          "entities": "Each entity is listed as device › entity, with its ID."
         }
       },
       "share_remote_ids": {
         "title": "Remote entity IDs",
-        "description": "Each field is one entity you share, labelled with its ID here. Leave a field empty to publish the entity under that same ID. Enter another ID, such as `sensor.outdoor_temperature`, to publish it under that one instead. To replace an entity without the receivers noticing, enter the ID the old entity was published under. The ID must keep the entity's domain, and no two entities may use the same ID."
+        "description": "Each field is one entity you share, labelled with its ID here. Leave a field empty to publish the entity under that same ID. Enter another ID, such as `sensor.outdoor_temperature`, to publish it under that one instead. To replace an entity without the receivers noticing, enter the ID the old entity was published under. The ID must keep the entity's domain, and no two shared entities may use the same ID."
       },
       "reconfigure": {
         "description": "Update the connection to the telemetry server.",
@@ -86,13 +101,93 @@
       "unknown": "An unknown error occurred.",
       "invalid_remote_entity_id": "Not a valid entity ID. Use the form `domain.object_id` in lower case, for example `sensor.outdoor_temperature`.",
       "remote_domain_mismatch": "The remote ID must have the same domain as the entity, for example `sensor.` for a sensor.",
-      "duplicate_remote_entity_id": "Another shared entity is already published under this ID."
+      "duplicate_remote_entity_id": "Another shared entity is already published under this ID.",
+      "own_device": "This belongs to Hofmätteli Telemetry itself. Sharing what you receive would send it straight back to the server.",
+      "nothing_selected": "Choose at least one device or entity."
     },
     "abort": {
       "already_configured": "This server is already set up for this.",
       "no_entities": "The server does not share any entities yet. Ask the sender to push some first.",
       "reauth_successful": "The token was updated.",
       "reconfigure_successful": "The connection was updated."
+    }
+  },
+  "config_subentries": {
+    "device": {
+      "initiate_flow": {
+        "user": "Share device"
+      },
+      "entry_type": "Shared device",
+      "step": {
+        "user": {
+          "title": "Share a device",
+          "description": "Pick a device of this Home Assistant. On the next page you tick which of its entities to share.",
+          "data": {
+            "device_id": "Device"
+          },
+          "data_description": {
+            "device_id": "New entities the device gets later are not shared until you tick them."
+          }
+        },
+        "entities": {
+          "title": "Choose entities to share",
+          "description": "Tick the entities of the device to send to the server. They are sent on every change and every 4 hours.",
+          "data": {
+            "entities": "Entities"
+          },
+          "data_description": {
+            "entities": "Each entity is listed as device › entity, with its ID."
+          }
+        },
+        "remote_ids": {
+          "title": "Remote entity IDs",
+          "description": "Each field is one entity you share, labelled with its ID here. Leave a field empty to publish the entity under that same ID. Enter another ID, such as `sensor.outdoor_temperature`, to publish it under that one instead. To replace an entity without the receivers noticing, enter the ID the old entity was published under. The ID must keep the entity's domain, and no two shared entities may use the same ID."
+        }
+      },
+      "error": {
+        "own_device": "This belongs to Hofmätteli Telemetry itself. Sharing what you receive would send it straight back to the server.",
+        "invalid_remote_entity_id": "Not a valid entity ID. Use the form `domain.object_id` in lower case, for example `sensor.outdoor_temperature`.",
+        "remote_domain_mismatch": "The remote ID must have the same domain as the entity, for example `sensor.` for a sensor.",
+        "duplicate_remote_entity_id": "Another shared entity of this entry is already published under this ID.",
+        "device_already_shared": "This device is already shared. Change it with the cog on its row instead.",
+        "nothing_selected": "Tick at least one entity, or delete the device from the entry instead."
+      },
+      "abort": {
+        "already_configured": "This device is already shared."
+      }
+    },
+    "entity": {
+      "initiate_flow": {
+        "user": "Share entity"
+      },
+      "entry_type": "Shared entity",
+      "step": {
+        "user": {
+          "title": "Share an entity",
+          "description": "Pick an entity that has no device, such as a template sensor.",
+          "data": {
+            "entity_id": "Entity"
+          },
+          "data_description": {
+            "entity_id": "An entity that belongs to a device is shared through that device."
+          }
+        },
+        "remote_ids": {
+          "title": "Remote entity IDs",
+          "description": "Each field is one entity you share, labelled with its ID here. Leave a field empty to publish the entity under that same ID. Enter another ID, such as `sensor.outdoor_temperature`, to publish it under that one instead. To replace an entity without the receivers noticing, enter the ID the old entity was published under. The ID must keep the entity's domain, and no two shared entities may use the same ID."
+        }
+      },
+      "error": {
+        "own_device": "This belongs to Hofmätteli Telemetry itself. Sharing what you receive would send it straight back to the server.",
+        "invalid_remote_entity_id": "Not a valid entity ID. Use the form `domain.object_id` in lower case, for example `sensor.outdoor_temperature`.",
+        "remote_domain_mismatch": "The remote ID must have the same domain as the entity, for example `sensor.` for a sensor.",
+        "duplicate_remote_entity_id": "Another shared entity of this entry is already published under this ID.",
+        "entity_has_device": "This entity belongs to a device. Share it with Share device and tick it there.",
+        "entity_already_shared": "This entity is already shared."
+      },
+      "abort": {
+        "already_configured": "This entity is already shared."
+      }
     }
   },
   "entity": {
@@ -129,29 +224,13 @@
   },
   "options": {
     "step": {
-      "receive": {
+      "init": {
         "title": "Choose entities to receive",
         "description": "Pick the shared entities to show in this Home Assistant. You can change the selection later under Configure.",
         "data": {
           "entities": "Entities"
         }
-      },
-      "share": {
-        "title": "Choose entities to share",
-        "description": "Pick the entities of this Home Assistant to send to the server. They are sent on every change and every 4 hours. On the next page you can choose the IDs they are published under.",
-        "data": {
-          "entities": "Entities"
-        }
-      },
-      "share_remote_ids": {
-        "title": "Remote entity IDs",
-        "description": "Each field is one entity you share, labelled with its ID here. Leave a field empty to publish the entity under that same ID. Enter another ID, such as `sensor.outdoor_temperature`, to publish it under that one instead. To replace an entity without the receivers noticing, enter the ID the old entity was published under. The ID must keep the entity's domain, and no two entities may use the same ID."
       }
-    },
-    "error": {
-      "invalid_remote_entity_id": "Not a valid entity ID. Use the form `domain.object_id` in lower case, for example `sensor.outdoor_temperature`.",
-      "remote_domain_mismatch": "The remote ID must have the same domain as the entity, for example `sensor.` for a sensor.",
-      "duplicate_remote_entity_id": "Another shared entity is already published under this ID."
     }
   },
   "exceptions": {

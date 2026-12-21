@@ -9,6 +9,7 @@ How to write one: the `blueprint-decisions` skill, `references/decision-records.
 
 | Record                                                                                | Decision                                                        | Rule |
 | ------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ---- |
+| [20261221-share-subentry-per-device](20261221-share-subentry-per-device.md)           | Share selection stored as one subentry per device               | —    |
 | [20261106-unique-ids-from-entry-id](20261106-unique-ids-from-entry-id.md)             | Unique IDs from the entry ID and the remote entity ID           | —    |
 | [20261106-two-modes-per-entry](20261106-two-modes-per-entry.md)                       | One integration, two modes per config entry                     | —    |
 | [20261106-share-event-driven-publisher](20261106-share-event-driven-publisher.md)     | Share: event-driven publisher instead of a coordinator          | —    |

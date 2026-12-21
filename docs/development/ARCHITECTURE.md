@@ -15,7 +15,7 @@ One Home Assistant can hold both kinds of entry, for the same server or differen
 
 ```text
 custom_components/hofmaetteli_telemetry/
-├── __init__.py              # Setup and unload; branches on the entry's mode
+├── __init__.py              # Setup, unload and the version 1 migration; branches on the entry's mode
 ├── config_flow.py           # Discovery shim; the flow lives in config_flow_handler/
 ├── const.py                 # Domain, mode and option keys, mapped attributes
 ├── data.py                  # Runtime data on entry.runtime_data
@@ -30,10 +30,15 @@ custom_components/hofmaetteli_telemetry/
 │   └── publisher.py         # Share: event-driven publisher, one PUT per state
 ├── config_flow_handler/
 │   ├── config_flow.py       # Mode menu, receive and share steps, reconfigure, reauth
-│   ├── options_flow.py      # Change the entity selection (reloads the entry)
-│   ├── schemas/config.py    # Connection, token and entity-selection schemas
+│   ├── options_flow.py      # Receive: change the entity selection (reloads the entry)
+│   ├── subentry_flow.py     # Share: add or change one shared device or entity
+│   ├── schemas/config.py    # Connection, token, remote entity and remote ID schemas
+│   ├── schemas/share.py     # Device and local entity pickers
 │   └── validators/
-│       └── credentials.py   # Connection check, share token check, initial push
+│       ├── credentials.py   # Connection check, share token check, initial push
+│       └── entity_mapping.py # Remote IDs: valid, same domain, unique across the entry
+├── utils/
+│   └── share_selection.py   # Group entities by device, build and read share subentries
 ├── entity/
 │   └── base.py              # Base for every mirrored entity
 ├── sensor/
@@ -106,6 +111,13 @@ entry setup (once) ────────────────┘
 - **Freshness**: `last_changed` is not sent, so the server records when it received each value. The heartbeat then
   keeps unchanged sensors from being flagged `stale` on the receiving side.
 - The publisher's listeners and task are tied to the entry and stop when it unloads.
+- **Selection**: one `device` subentry per shared device (ticked entities, remote IDs) and one `entity` subentry per
+  shared entity without a device. The publisher follows the union of all subentries. Subentry changes do not reload
+  an entry by themselves, so a share entry's update listener reloads it; reconfigure and reauth therefore update
+  without their own reload.
+- **Renames**: an entity registry rename rewrites the subentries that share the entity, and an unmapped entity gets
+  its old ID as remote ID, so receivers keep it.
+- Devices and entities of this integration are refused everywhere, so a received entity is never shared back.
 
 ## Config flow
 
@@ -114,10 +126,13 @@ The user step is a menu: receive or share.
 - **Receive**: URL, token and SSL check → the server's entity list is fetched (this proves the token can read) →
   the user ticks remote entities → entry titled `Receiving from <host>`. Aborts when the server has no entities yet.
 - **Share**: URL, token and SSL check → the token is checked against the read endpoint, where a 403 still proves it
-  exists → the user picks local entities → their current states are pushed once, which is the only way to learn
-  whether the token may write → entry titled `Sharing to <host>`.
+  exists → the user picks devices and entities without a device → ticks the devices' entities → optional remote IDs
+  → their current states are pushed once, which is the only way to learn whether the token may write → entry titled
+  `Sharing to <host>`, with one subentry per device and per entity without one.
+- **Subentries** (share only): **Share device** picks a device, ticks its entities, then remote IDs; **Share entity**
+  picks an entity without a device, then its remote ID. Their reconfigure changes ticks and remote IDs.
 - **Reconfigure** changes URL, token and SSL setting, validated for the entry's mode. **Reauth** asks for a new
-  token only. **Options** change the entity selection and reload the entry.
+  token only. **Options** (receive only) change the entity selection and reload the entry.
 
 A second entry for the same URL and mode is refused. URLs are normalised (whitespace and trailing slashes removed)
 before comparing.
@@ -130,7 +145,7 @@ before comparing.
 ## Diagnostics
 
 `diagnostics.py` redacts the URL and the token and reports, depending on the mode, the coordinator's state or the
-publisher's last success and last error.
+publisher's last success and last error, and lists a share entry's subentries with their entity counts.
 
 ## AI Agent Context
 
@@ -157,10 +172,13 @@ One record per decision in [`decisions/`](./decisions/README.md).
 
 - `test_config_flow.py` covers the receive flow, reconfigure, reauth and options.
 - `test_share.py` covers the share flow and the publisher.
+- `test_subentry_flow.py` covers adding and reconfiguring shared devices and entities.
+- `test_init.py` covers the version 1 migration and renamed entities.
+- `test_entity_mapping.py` covers remote entity IDs.
 - `test_entities.py` covers the mirrored entities.
 - `test_translations.py` checks that the attributes the integration adds have display names.
 - `test_readme_markers.py` checks that the Marketplace markers in `README.md` pair up.
-- `conftest.py` holds one receive and one share config entry and the mocked server responses.
+- `conftest.py` holds one receive and one share config entry, local devices, and the mocked server responses.
 
 ## Dependencies
 

@@ -12,11 +12,18 @@ CONF_MODE = "mode"
 MODE_RECEIVE = "receive"
 MODE_SHARE = "share"
 
-# Options key: in receive mode the remote entity IDs to mirror, in share mode the local entity IDs to push.
+# Receive entry options: the remote entity IDs to mirror. Device subentry data: the local entity IDs to push.
 CONF_ENTITIES = "entities"
 
-# Options key, share mode only: local entity ID -> the entity ID it is published under, for entities that differ.
+# Share subentry data: local entity ID -> the entity ID it is published under, for entities that differ.
 CONF_ENTITY_MAPPING = "entity_mapping"
+
+# Share setup form key: the devices picked to share, before their entities are ticked.
+CONF_DEVICE_IDS = "device_ids"
+
+# Subentry types of a share entry: one per shared device, one per shared entity that has no device.
+SUBENTRY_DEVICE = "device"
+SUBENTRY_ENTITY = "entity"
 
 # Remote attributes that become entity properties instead of extra state attributes.
 MAPPED_ATTRIBUTES = frozenset(

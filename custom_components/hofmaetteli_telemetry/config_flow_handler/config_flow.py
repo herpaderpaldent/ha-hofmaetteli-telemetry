@@ -2,8 +2,8 @@
 Config flow for hofmaetteli_telemetry.
 
 The first step is a menu: receive entities from the server, or share local entities to it.
-Each path asks for the connection, then for the entities. Reconfigure and reauth follow
-the mode stored in the entry.
+Each path asks for the connection, then for the entities; a share entry stores its selection
+as subentries. Reconfigure and reauth follow the mode stored in the entry.
 """
 
 from typing import TYPE_CHECKING, Any
@@ -16,25 +16,36 @@ from custom_components.hofmaetteli_telemetry.api import (
     HofmaetteliTelemetryApiClientForbiddenError,
 )
 from custom_components.hofmaetteli_telemetry.const import (
+    CONF_DEVICE_IDS,
     CONF_ENTITIES,
-    CONF_ENTITY_MAPPING,
     CONF_MODE,
     DOMAIN,
     LOGGER,
     MODE_RECEIVE,
     MODE_SHARE,
+    SUBENTRY_DEVICE,
+    SUBENTRY_ENTITY,
+)
+from custom_components.hofmaetteli_telemetry.utils.share_selection import (
+    build_subentries,
+    device_entities,
+    is_own_device,
+    is_own_entity,
 )
 from homeassistant import config_entries
 from homeassistant.const import CONF_API_TOKEN, CONF_URL, CONF_VERIFY_SSL
+from homeassistant.core import callback
 
 from .options_flow import HofmaetteliTelemetryOptionsFlow
 from .schemas import (
     get_connection_schema,
+    get_device_entities_schema,
     get_entities_schema,
     get_entity_mapping_schema,
-    get_local_entities_schema,
+    get_share_devices_schema,
     get_token_schema,
 )
+from .subentry_flow import HofmaetteliTelemetryDeviceSubentryFlow, HofmaetteliTelemetryEntitySubentryFlow
 from .validators import push_current_states, validate_connection, validate_entity_mapping, validate_share_token
 
 URL_PLACEHOLDERS = {"example_url": "https://telemetry.example.org"}
@@ -87,13 +98,46 @@ class HofmaetteliTelemetryConfigFlowHandler(config_entries.ConfigFlow, domain=DO
     from and sharing to the same server are separate entries.
     """
 
-    VERSION = 1
+    VERSION = 2
 
     def __init__(self) -> None:
         """Keep the connection details, the remote entities and the shared selection between the steps."""
         self._connection: dict[str, Any] = {}
         self._remote_entities: dict[str, RemoteEntity] = {}
+        self._shared_devices: list[str] = []
         self._shared_entities: list[str] = []
+
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(
+        cls,
+        config_entry: config_entries.ConfigEntry,
+    ) -> dict[str, type[config_entries.ConfigSubentryFlow]]:
+        """
+        Offer devices and entities to add, on a share entry only.
+
+        Returns:
+            The subentry flow per subentry type.
+
+        """
+        if config_entry.data.get(CONF_MODE, MODE_RECEIVE) != MODE_SHARE:
+            return {}
+        return {
+            SUBENTRY_DEVICE: HofmaetteliTelemetryDeviceSubentryFlow,
+            SUBENTRY_ENTITY: HofmaetteliTelemetryEntitySubentryFlow,
+        }
+
+    @classmethod
+    @callback
+    def async_supports_options_flow(cls, config_entry: config_entries.ConfigEntry) -> bool:
+        """
+        Offer Configure on a receive entry only; a share entry changes through its subentries.
+
+        Returns:
+            True for a receive entry.
+
+        """
+        return config_entry.data.get(CONF_MODE, MODE_RECEIVE) == MODE_RECEIVE
 
     @staticmethod
     def async_get_options_flow(
@@ -196,7 +240,7 @@ class HofmaetteliTelemetryConfigFlowHandler(config_entries.ConfigFlow, domain=DO
             errors = await self._async_validate(user_input)
             if not errors:
                 self._connection = user_input
-                return await self.async_step_share_entities()
+                return await self.async_step_share_devices()
 
         return self.async_show_form(
             step_id="share",
@@ -205,24 +249,76 @@ class HofmaetteliTelemetryConfigFlowHandler(config_entries.ConfigFlow, domain=DO
             description_placeholders=URL_PLACEHOLDERS,
         )
 
+    async def async_step_share_devices(
+        self,
+        user_input: dict[str, Any] | None = None,
+    ) -> config_entries.ConfigFlowResult:
+        """
+        Let the user pick devices to share, and entities picked one by one.
+
+        Returns:
+            The form, the entity step for the picked devices, or the remote ID step.
+
+        """
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            device_ids = list(user_input.get(CONF_DEVICE_IDS, []))
+            entity_ids = list(user_input.get(CONF_ENTITIES, []))
+            if any(is_own_device(self.hass, device_id) for device_id in device_ids):
+                errors[CONF_DEVICE_IDS] = "own_device"
+            if any(is_own_entity(self.hass, entity_id) for entity_id in entity_ids):
+                errors[CONF_ENTITIES] = "own_device"
+            if not errors and not device_ids and not entity_ids:
+                errors["base"] = "nothing_selected"
+            if not errors:
+                self._shared_devices = device_ids
+                self._shared_entities = entity_ids
+                if device_ids:
+                    return await self.async_step_share_entities()
+                return await self.async_step_share_remote_ids()
+
+        return self.async_show_form(
+            step_id="share_devices",
+            data_schema=self.add_suggested_values_to_schema(get_share_devices_schema(), user_input or {}),
+            errors=errors,
+        )
+
     async def async_step_share_entities(
         self,
         user_input: dict[str, Any] | None = None,
     ) -> config_entries.ConfigFlowResult:
         """
-        Let the user pick the local entities to share.
+        Let the user tick the entities of the picked devices; diagnostic and configuration entities start unticked.
 
         Returns:
             The form, or the remote ID step.
 
         """
-        if user_input is not None:
-            self._shared_entities = user_input[CONF_ENTITIES]
-            return await self.async_step_share_remote_ids()
+        offered = {
+            registry_entry.entity_id: registry_entry
+            for device_id in self._shared_devices
+            for registry_entry in device_entities(self.hass, device_id)
+        }
+        picked_individually = [entity_id for entity_id in self._shared_entities if entity_id not in offered]
+        errors: dict[str, str] = {}
 
+        if user_input is not None:
+            ticked = list(user_input[CONF_ENTITIES])
+            if ticked or picked_individually:
+                self._shared_entities = [*ticked, *picked_individually]
+                return await self.async_step_share_remote_ids()
+            errors["base"] = "nothing_selected"
+
+        selected = [
+            entity_id
+            for entity_id, registry_entry in offered.items()
+            if registry_entry.entity_category is None or entity_id in self._shared_entities
+        ]
         return self.async_show_form(
             step_id="share_entities",
-            data_schema=get_local_entities_schema(self._shared_entities),
+            data_schema=get_device_entities_schema(self.hass, self._shared_devices, selected),
+            errors=errors,
         )
 
     async def async_step_share_remote_ids(
@@ -233,7 +329,7 @@ class HofmaetteliTelemetryConfigFlowHandler(config_entries.ConfigFlow, domain=DO
         Optionally publish entities under other IDs, then push them once to prove the token may write.
 
         Returns:
-            The form, or the created config entry.
+            The form, or the created config entry with one subentry per device and per entity without one.
 
         """
         errors: dict[str, str] = {}
@@ -256,7 +352,7 @@ class HofmaetteliTelemetryConfigFlowHandler(config_entries.ConfigFlow, domain=DO
                 return self.async_create_entry(
                     title=f"Sharing to {self._host()}",
                     data=self._connection,
-                    options={CONF_ENTITIES: self._shared_entities, CONF_ENTITY_MAPPING: entity_mapping},
+                    subentries=build_subentries(self.hass, self._shared_entities, entity_mapping),
                 )
 
         return self.async_show_form(
@@ -291,7 +387,7 @@ class HofmaetteliTelemetryConfigFlowHandler(config_entries.ConfigFlow, domain=DO
                 self._async_abort_entries_match({CONF_URL: user_input[CONF_URL], CONF_MODE: mode})
             errors = await self._async_validate({**user_input, CONF_MODE: mode})
             if not errors:
-                return self.async_update_reload_and_abort(entry, data_updates=user_input)
+                return self._async_update_and_finish(entry, user_input)
 
         return self.async_show_form(
             step_id="reconfigure",
@@ -330,7 +426,7 @@ class HofmaetteliTelemetryConfigFlowHandler(config_entries.ConfigFlow, domain=DO
         if user_input is not None:
             errors = await self._async_validate({**entry.data, **user_input})
             if not errors:
-                return self.async_update_reload_and_abort(entry, data_updates=user_input)
+                return self._async_update_and_finish(entry, user_input)
 
         return self.async_show_form(
             step_id="reauth_confirm",
@@ -340,6 +436,25 @@ class HofmaetteliTelemetryConfigFlowHandler(config_entries.ConfigFlow, domain=DO
         )
 
     # Helpers ---------------------------------------------------------------------------------
+
+    @callback
+    def _async_update_and_finish(
+        self,
+        entry: config_entries.ConfigEntry,
+        data_updates: dict[str, Any],
+    ) -> config_entries.ConfigFlowResult:
+        """
+        Store the new connection details and reload the entry once.
+
+        A share entry's update listener already reloads it on any change, so it must not be reloaded twice.
+
+        Returns:
+            The abort that ends the flow.
+
+        """
+        if entry.data.get(CONF_MODE, MODE_RECEIVE) == MODE_SHARE:
+            return self.async_update_and_abort(entry, data_updates=data_updates)
+        return self.async_update_reload_and_abort(entry, data_updates=data_updates)
 
     def _prepare_connection(self, user_input: dict[str, Any], mode: str) -> dict[str, Any]:
         """

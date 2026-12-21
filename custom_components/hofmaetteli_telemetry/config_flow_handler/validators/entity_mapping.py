@@ -10,6 +10,7 @@ from homeassistant.core import split_entity_id, valid_entity_id
 def validate_entity_mapping(
     entity_ids: Iterable[str],
     user_input: Mapping[str, Any],
+    taken: Iterable[str] = (),
 ) -> tuple[dict[str, str], dict[str, str]]:
     """
     Turn the remote ID form into a mapping, and check every remote ID it contains.
@@ -21,6 +22,7 @@ def validate_entity_mapping(
     Args:
         entity_ids: The selected local entity IDs.
         user_input: The submitted form, keyed by local entity ID.
+        taken: The remote IDs other subentries of the entry already publish under.
 
     Returns:
         The mapping of local to remote entity ID for the entities that have one, and the form errors keyed by
@@ -44,8 +46,9 @@ def validate_entity_mapping(
 
     effective = {entity_id: mapping.get(entity_id, entity_id) for entity_id in entity_ids}
     counts = Counter(effective.values())
+    taken = set(taken)
     for entity_id, remote_entity_id in effective.items():
-        if counts[remote_entity_id] > 1 and entity_id not in errors:
+        if (counts[remote_entity_id] > 1 or remote_entity_id in taken) and entity_id not in errors:
             errors[entity_id] = "duplicate_remote_entity_id"
 
     return mapping, errors
